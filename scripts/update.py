@@ -222,6 +222,24 @@ def main():
         "eintraege": eintraege,
     }
     DATA_FILE.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    widget = {
+        "stand": out["stand"],
+        "eintraege": [
+            {
+                "id": e["id"],
+                "typ": e["typ"],
+                "titel": e.get("rsnr") if e["typ"] == "Rechtssatz" else ", ".join(e["gz"]),
+                "status": e.get("rs_status", ""),
+                "datum": e["datum"],
+                "kat": e["kategorien"],
+                "text": (e["schlagworte"] or "; ".join(e["treffer"]))[:160],
+                "url": e["url"],
+                "akt": e["aktualisiert"],
+            }
+            for e in eintraege
+        ],
+    }
+    (DATA_FILE.parent / "widget.json").write_text(json.dumps(widget, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Fertig: {len(eintraege)} Einträge, {neu} neu, {geaendert} ergänzt.")
 
 
