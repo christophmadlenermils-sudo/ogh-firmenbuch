@@ -1,0 +1,33 @@
+{
+  "startdatum": "2026-01-01",
+  "normen": [
+    {"gesetz": "FBG", "kategorie": "Firmenbuch"},
+    {"gesetz": "UGB", "paragraphen": [[1, 58], [277, 285]], "kategorie": "Firmenbuch"},
+    {"gesetz": "HGB", "paragraphen": [[1, 58], [277, 285]], "kategorie": "Firmenbuch"},
+    {"gesetz": "GmbHG", "kategorie": "Gesellschaftsrecht"},
+    {"gesetz": "AktG", "kategorie": "Gesellschaftsrecht"},
+    {"gesetz": "GenG", "kategorie": "Gesellschaftsrecht"},
+    {"gesetz": "PSG", "kategorie": "Gesellschaftsrecht"},
+    {"gesetz": "FlexKapGG", "kategorie": "Gesellschaftsrecht"},
+    {"gesetz": "SpaltG", "kategorie": "Gesellschaftsrecht"},
+    {"gesetz": "UmwG", "kategorie": "Gesellschaftsrecht"},
+    {"gesetz": "EU-UmgrG", "kategorie": "Gesellschaftsrecht"},
+    {"gesetz": "GesAusG", "kategorie": "Gesellschaftsrecht"},
+    {"gesetz": "SEG", "kategorie": "Gesellschaftsrecht"}
+  ],
+  "suchworte": [
+    {"wort": "Firmenbuchsache", "kategorie": "Firmenbuch"},
+    {"wort": "FBG", "kategorie": "Firmenbuch"},
+    {"wort": "Firmenbuchgericht", "kategorie": "Firmenbuch"},
+    {"wort": "GmbHG", "kategorie": "Gesellschaftsrecht"},
+    {"wort": "AktG", "kategorie": "Gesellschaftsrecht"},
+    {"wort": "GenG", "kategorie": "Gesellschaftsrecht"},
+    {"wort": "PSG", "kategorie": "Gesellschaftsrecht"},
+    {"wort": "FlexKapGG", "kategorie": "Gesellschaftsrecht"},
+    {"wort": "SpaltG", "kategorie": "Gesellschaftsrecht"},
+    {"wort": "UmwG", "kategorie": "Gesellschaftsrecht"}
+  ],
+  "fachgebiete": [
+    {"fachgebiet": "Unternehmens-, Gesellschafts- und Wertpapierrecht", "kategorie": "Gesellschaftsrecht"}
+  ]
+}

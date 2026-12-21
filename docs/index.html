@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OGH Firmenbuch</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1f3a5f">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1c2430; --muted: #5d6878; --line: #dde2e8;
+    --accent: #1f3a5f; --new: #c2410c; --newbg: #fff4ed; --chip: #eef2f7;
+    --fb: #0f766e; --gr: #6d28d9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12161c; --card: #1a2029; --text: #e6e9ee; --muted: #9aa5b4; --line: #2c3440;
+      --accent: #8fb3e0; --new: #fb923c; --newbg: #2a1d14; --chip: #232b36; --fb: #2dd4bf; --gr: #a78bfa; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 2; background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0; color: var(--accent); }
+  .stand { color: var(--muted); font-size: 13px; }
+  .badge { background: var(--new); color: #fff; border-radius: 999px; padding: 1px 9px; font-size: 13px; font-weight: 600; }
+  .spacer { flex: 1; }
+  button, select, input { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; max-width: 960px; margin: 10px auto 0; }
+  .filters input[type=search] { flex: 1; min-width: 180px; }
+  label.chk { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  main { max-width: 960px; margin: 0 auto; padding: 12px 16px 40px; }
+  .count { color: var(--muted); font-size: 13px; margin: 4px 0 10px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .item.unread { border-left: 4px solid var(--new); background: linear-gradient(90deg, var(--newbg), var(--card) 40%); }
+  .row1 { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .gz { font-weight: 650; font-size: 16px; color: var(--text); text-decoration: none; }
+  .gz:hover { text-decoration: underline; }
+  .date { color: var(--muted); font-size: 13px; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); }
+  .tag.fb { color: var(--fb); font-weight: 600; }
+  .tag.gr { color: var(--gr); font-weight: 600; }
+  .tag.neu { background: var(--new); color: #fff; font-weight: 600; }
+  .sw { margin: 6px 0 0; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .meta b { color: var(--text); font-weight: 600; }
+  ul.ent { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+  ul.ent a { color: var(--accent); }
+  .actions { margin-top: 8px; display: flex; gap: 8px; }
+  .actions a, .actions button { font-size: 13px; padding: 3px 9px; }
+  .actions a { color: var(--accent); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  footer { max-width: 960px; margin: 0 auto; padding: 0 16px 30px; color: var(--muted); font-size: 12px; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>OGH · Firmenbuch &amp; Gesellschaftsrecht</h1>
+    <span id="badge" class="badge" hidden></span>
+    <span class="spacer"></span>
+    <span class="stand" id="stand"></span>
+    <button id="allread" title="Alle Einträge als gelesen markieren">Alle gelesen</button>
+  </div>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Suche: Geschäftszahl, RS-Nr., Norm, Schlagwort …">
+    <select id="kat">
+      <option value="">Alle Kategorien</option>
+      <option value="Firmenbuch">Firmenbuch</option>
+      <option value="Gesellschaftsrecht">Gesellschaftsrecht</option>
+    </select>
+    <select id="typ">
+      <option value="">Entscheidungen + Rechtssätze</option>
+      <option value="Entscheidung">Nur Entscheidungen</option>
+      <option value="Rechtssatz">Nur Rechtssätze</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="unread"> nur ungelesene</label>
+  </div>
+</header>
+<main>
+  <div class="count" id="count"></div>
+  <div id="list"></div>
+</main>
+<footer>
+  Quelle: Rechtsinformationssystem des Bundes (RIS), OGD-Schnittstelle. Täglich automatisch aktualisiert.
+  Der Gelesen-Status wird nur in diesem Browser gespeichert.
+</footer>
+<script>
+const KEY = "ogh-fb-gelesen";
+let data = null;
+let read = JSON.parse(localStorage.getItem(KEY) || "{}");
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDate = (d) => d ? d.slice(0, 10).split("-").reverse().join(".") : "";
+const isUnread = (e) => read[e.id] !== e.aktualisiert;
+const save = () => localStorage.setItem(KEY, JSON.stringify(read));
+
+function markRead(e) { read[e.id] = e.aktualisiert; save(); render(); }
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const kat = $("kat").value, typ = $("typ").value, onlyUnread = $("unread").checked;
+  const all = data.eintraege;
+  const unreadCount = all.filter(isUnread).length;
+
+  $("badge").hidden = unreadCount === 0;
+  $("badge").textContent = unreadCount + " neu";
+  document.title = (unreadCount ? `(${unreadCount}) ` : "") + "OGH Firmenbuch";
+  if (navigator.setAppBadge) unreadCount ? navigator.setAppBadge(unreadCount).catch(() => {}) : navigator.clearAppBadge().catch(() => {});
+
+  const list = all.filter((e) => {
+    if (kat && !e.kategorien.includes(kat)) return false;
+    if (typ && e.typ !== typ) return false;
+    if (onlyUnread && !isUnread(e)) return false;
+    if (q) {
+      const hay = [e.rsnr, ...(e.gz || []), ...(e.normen || []), e.schlagworte, ...(e.fachgebiete || []), ...(e.treffer || [])].join(" ").toLowerCase();
+      if (!hay.includes(q) && !hay.replace(/\s/g, "").includes(q.replace(/\s/g, ""))) return false;
+    }
+    return true;
+  });
+
+  $("count").textContent = `${list.length} von ${all.length} Einträgen (Entscheidungsdatum ab ${fmtDate(data.startdatum)})`;
+  if (!list.length) { $("list").innerHTML = '<div class="empty">Keine Einträge für diese Auswahl.</div>'; return; }
+
+  $("list").innerHTML = list.map((e, i) => {
+    const unread = isUnread(e);
+    const kats = e.kategorien.map((k) => `<span class="tag ${k === "Firmenbuch" ? "fb" : "gr"}">${esc(k)}</span>`).join("");
+    const title = e.typ === "Rechtssatz" ? `${esc(e.rsnr)}` : esc(e.gz.join(", "));
+    const typLabel = e.typ === "Rechtssatz" ? `Rechtssatz · ${esc(e.rs_status)}` : "Entscheidung";
+    let body = "";
+    if (e.schlagworte) body += `<div class="sw">${esc(e.schlagworte)}</div>`;
+    if (e.typ === "Rechtssatz") {
+      body += `<div class="meta"><b>Normen:</b> ${esc(e.normen.join(" · "))}</div>`;
+      if (e.neue_entscheidungen?.length) {
+        body += `<div class="meta"><b>${e.rs_status === "neu" ? "Entscheidungen" : "Neu hinzugekommen"}:</b></div><ul class="ent">` +
+          e.neue_entscheidungen.map((t) => `<li><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.gz)}</a> vom ${fmtDate(t.datum)}${t.art ? " – " + esc(t.art) : ""}${t.anmerkung ? "<br>" + esc(t.anmerkung) : ""}</li>`).join("") + "</ul>";
+      }
+    } else {
+      if (e.fachgebiete.length) body += `<div class="meta"><b>Fachgebiet:</b> ${esc(e.fachgebiete.join(", "))}</div>`;
+      body += `<div class="meta"><b>Gefunden über:</b> ${esc(e.treffer.join(" · "))}</div>`;
+    }
+    const neuSeit = e.erstmals !== e.aktualisiert ? ` · ergänzt am ${fmtDate(e.aktualisiert)}` : "";
+    return `<div class="item ${unread ? "unread" : ""}">
+      <div class="row1">
+        ${unread ? '<span class="tag neu">NEU</span>' : ""}
+        <a class="gz" href="${esc(e.url)}" target="_blank" rel="noopener" data-i="${i}">${title}</a>
+        <span class="date">${typLabel} · ${fmtDate(e.datum)}</span>
+        ${kats}
+      </div>
+      ${body}
+      <div class="actions">
+        <a href="${esc(e.url)}" target="_blank" rel="noopener" data-i="${i}">Im RIS öffnen</a>
+        ${unread ? `<button data-read="${i}">Als gelesen markieren</button>` : ""}
+      </div>
+      <div class="meta" style="font-size:12px">Im Verzeichnis seit ${fmtDate(e.erstmals)}${neuSeit}</div>
+    </div>`;
+  }).join("");
+
+  $("list").querySelectorAll("a[data-i]").forEach((a) => a.addEventListener("click", () => markRead(list[a.dataset.i])));
+  $("list").querySelectorAll("button[data-read]").forEach((b) => b.addEventListener("click", () => markRead(list[b.dataset.read])));
+}
+
+async function load() {
+  const r = await fetch("data/entries.json?t=" + Date.now(), { cache: "no-store" });
+  data = await r.json();
+  $("stand").textContent = "Geprüft: " + new Date(data.stand).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" });
+  render();
+}
+
+["q", "kat", "typ", "unread"].forEach((id) => $(id).addEventListener("input", render));
+$("allread").addEventListener("click", () => {
+  if (!confirm("Alle Einträge als gelesen markieren?")) return;
+  data.eintraege.forEach((e) => (read[e.id] = e.aktualisiert));
+  save(); render();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+load().catch((err) => { $("list").innerHTML = `<div class="empty">Daten konnten nicht geladen werden: ${esc(err.message)}</div>`; });
+</script>
+</body>
+</html>

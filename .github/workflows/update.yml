@@ -1,0 +1,47 @@
+name: RIS-Abruf und Veröffentlichung
+
+on:
+  schedule:
+    - cron: "23 5 * * *"   # täglich 05:23 UTC (06:23 bzw. 07:23 Wiener Zeit)
+  workflow_dispatch:        # manuell über "Run workflow"
+  push:
+    branches: [main]
+    paths: ["docs/**", "config.json", "scripts/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: RIS abfragen
+        if: github.event_name != 'push'
+        run: python scripts/update.py
+      - name: Änderungen speichern
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "ris-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/entries.json
+          git diff --cached --quiet || git commit -m "RIS-Abruf $(date -u +%F)"
+          git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
