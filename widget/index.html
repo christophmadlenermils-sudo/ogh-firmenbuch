@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OGH Firmenbuch</title>
+<meta name="claude:search" content="Kleines Desktop-Widget, das neue firmenbuch- und gesellschaftsrechtliche Entscheidungen und Rechtssätze des österreichischen OGH aus dem RIS anzeigt. Zeigt ungelesene Einträge mit Geschäftszahl, Datum und Link, zählt sie im Menüleisten- oder Tray-Symbol und meldet Neues per Benachrichtigung. Ähnlich einem Feed-Reader oder News-Ticker für Rechtsprechung.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar", "overlay"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mut:light-dark(#5b6670,#9aabb5);--line:light-dark(#dfe5e9,#26343c);--red:#e3120b;--slate:light-dark(#2e6f8e,#7fb6d1);--panel:light-dark(#e3ecf0,#17242b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{app-region:drag;padding:14px 16px 10px;border-top:5px solid var(--red);background:var(--bg)}
+header *{app-region:no-drag}
+header .drag{app-region:drag}
+.mac header{padding-top:34px}
+.pinned header{padding-top:12px}
+h1{font:600 22px/1.05 "Source Serif 4",Georgia,serif;margin:0;display:flex;align-items:baseline;gap:10px}
+#cnt{font:600 13px Inter,sans-serif;color:#fff;background:var(--red);border-radius:999px;padding:2px 9px}
+#cnt.zero{background:var(--panel);color:var(--mut)}
+.sub{color:var(--mut);font-size:13px;margin-top:4px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+button{font:500 13px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid transparent;border-radius:8px;padding:7px 11px;min-height:34px;cursor:pointer}
+button:hover{border-color:var(--slate)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--slate);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button.primary{background:var(--red);color:#fff}
+main{flex:1;overflow-y:auto;padding:4px 16px 16px}
+.it{display:block;text-decoration:none;color:inherit;padding:11px 0;border-bottom:1px solid var(--line)}
+.it:hover .t{text-decoration:underline}
+.row{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.t{font-weight:600;font-size:15px}
+.d{color:var(--mut);font-size:13px}
+.k{font-size:12px;color:var(--slate);font-weight:600}
+.k.fb{color:var(--red)}
+.x{color:var(--mut);font-size:13px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:none;align-self:center}
+.read .dot{visibility:hidden}
+.read .t{font-weight:500}
+.msg{padding:18px;background:var(--panel);border-radius:10px;margin-top:12px}
+.msg p{margin:0 0 10px}
+footer{padding:8px 16px 12px;font-size:13px;color:var(--mut);border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+footer a{color:var(--slate)}
+@media(prefers-reduced-motion:no-preference){.it{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="drag">OGH Firmenbuch <span id="cnt" class="zero">0</span></h1>
+  <div class="sub drag" id="sub">Lädt …</div>
+  <nav id="nav">
+    <button id="fUnread" aria-pressed="true">Ungelesen</button>
+    <button id="fAll" aria-pressed="false">Alle</button>
+    <button id="reload" title="Jetzt aktualisieren">Aktualisieren</button>
+    <button id="allread">Alle gelesen</button>
+    <button id="pin" aria-pressed="false" title="Fenster immer im Vordergrund">Anheften</button>
+  </nav>
+</header>
+<main id="list"></main>
+<footer>
+  <span id="foot">Quelle: RIS · täglich aktualisiert</span>
+  <a href="https://christophmadlenermils-sudo.github.io/ogh-firmenbuch/">Web-App öffnen</a>
+</footer>
+<script type="module">
+{
+const URL_DATA = "https://christophmadlenermils-sudo.github.io/ogh-firmenbuch/data/widget.json";
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (d) => d ? d.slice(0, 10).split("-").reverse().join(".") : "";
+const store = {
+  get(k, f) { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+let read = store.get("ogh-w-read", {});
+let data = store.get("ogh-w-cache", null);
+let onlyUnread = store.get("ogh-w-filter", true);
+let pinned = store.get("ogh-w-pinned", false);
+let desktop = null, platform = "";
+
+const unread = (e) => read[e.id] !== e.akt;
+const unreadList = () => (data?.eintraege || []).filter(unread);
+
+function render() {
+  const all = data?.eintraege || [];
+  const n = unreadList().length;
+  $("cnt").textContent = n;
+  $("cnt").className = n ? "" : "zero";
+  $("fUnread").setAttribute("aria-pressed", onlyUnread);
+  $("fAll").setAttribute("aria-pressed", !onlyUnread);
+  $("pin").setAttribute("aria-pressed", pinned);
+  document.title = (n ? `(${n}) ` : "") + "OGH Firmenbuch";
+  if (data) $("sub").textContent = `${n} ungelesen von ${all.length} · geprüft ${new Date(data.stand).toLocaleString("de-AT", {dateStyle: "short", timeStyle: "short"})}`;
+  const list = onlyUnread ? all.filter(unread) : all;
+  if (!data) return;
+  if (!list.length) { $("list").innerHTML = `<div class="msg"><p>Nichts Neues. Alle Einträge sind gelesen.</p></div>`; return; }
+  $("list").innerHTML = list.slice(0, 300).map((e, i) => `
+    <a class="it ${unread(e) ? "" : "read"}" href="${e.url.startsWith("https://") ? esc(e.url) : "#"}" data-i="${i}">
+      <div class="row"><span class="dot"></span><span class="t">${esc(e.titel)}</span>
+        <span class="d">${e.typ === "Rechtssatz" ? "Rechtssatz " + esc(e.status) : "Entscheidung"} · ${fmt(e.datum)}</span>
+        ${e.kat.map((k) => `<span class="k ${k === "Firmenbuch" ? "fb" : ""}">${esc(k)}</span>`).join("")}</div>
+      ${e.text ? `<div class="x">${esc(e.text)}</div>` : ""}
+    </a>`).join("");
+  $("list").querySelectorAll("a.it").forEach((a) => a.addEventListener("click", () => {
+    const e = list[a.dataset.i]; read[e.id] = e.akt; store.set("ogh-w-read", read);
+    setTimeout(() => { render(); updateIndicators(); }, 300);
+  }));
+}
+
+function message(html) { $("list").innerHTML = `<div class="msg">${html}</div>`; }
+
+async function updateIndicators(notifyNew = false) {
+  if (!desktop?.tray) return;
+  const u = unreadList();
+  const n = u.length;
+  desktop.app.dock.setBadge(n ? String(n) : "").catch(() => {});
+  const st = await desktop.permissions.state().catch(() => ({}));
+  if (st["menu-bar"] === "granted") {
+    desktop.tray.set({
+      icon: trayIcon(), title: n ? `FB ${n}` : "FB", toolTip: n ? `${n} ungelesene OGH-Einträge` : "Keine ungelesenen OGH-Einträge",
+      menu: [
+        ...u.slice(0, 8).map((e) => ({ label: `${e.titel} (${fmt(e.datum)})`.slice(0, 70), href: e.url.startsWith("https://") ? e.url : undefined,
+          click: () => { read[e.id] = e.akt; store.set("ogh-w-read", read); render(); updateIndicators(); } })),
+        ...(n > 8 ? [{ label: `… und ${n - 8} weitere`, enabled: false }] : []),
+        ...(n ? [{ type: "separator" }] : []),
+        { label: "Fenster zeigen", click: () => desktop.window.show() },
+        { label: "Jetzt aktualisieren", click: () => refresh(true) },
+      ],
+    }).catch(console.error);
+  }
+  if (notifyNew && st.notifications === "granted") {
+    const known = new Set(store.get("ogh-w-notified", []));
+    const fresh = u.filter((e) => !known.has(e.id + e.akt));
+    if (fresh.length && known.size) {
+      desktop.notification.show({ body: fresh.length === 1
+        ? `Neu im RIS: ${fresh[0].titel} (${fresh[0].typ})`
+        : `${fresh.length} neue OGH-Einträge zu Firmenbuch/Gesellschaftsrecht` }).catch(console.error);
+    }
+    store.set("ogh-w-notified", (data?.eintraege || []).map((e) => e.id + e.akt));
+  }
+}
+
+async function refresh(manual = false) {
+  if (!desktop?.childProcess) return;
+  $("sub").textContent = "Aktualisiere …";
+  try {
+    const cmd = platform === "win32"
+      ? `curl.exe -sSL --max-time 40 "${URL_DATA}?t=${Date.now()}"`
+      : `/usr/bin/curl -sSL --max-time 40 "${URL_DATA}?t=${Date.now()}"`;
+    const r = await desktop.childProcess.exec(cmd, { timeout: 60000 });
+    if (r.code !== 0 || r.truncated) throw new Error(r.stderr || `Exit-Code ${r.code}${r.truncated ? ", Antwort abgeschnitten" : ""}`);
+    data = JSON.parse(r.stdout);
+    store.set("ogh-w-cache", data);
+    render();
+    updateIndicators(true);
+  } catch (err) {
+    render();
+    $("sub").textContent = "Aktualisierung fehlgeschlagen: " + String(err.message).slice(0, 120);
+  }
+}
+
+function trayIcon() {
+  const c = document.createElement("canvas"); c.width = c.height = 36;
+  const x = c.getContext("2d");
+  x.fillStyle = "#000"; x.font = "bold 22px Georgia, serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText("§", 18, 19);
+  return c.toDataURL("image/png");
+}
+
+function appIcon() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const x = c.getContext("2d");
+  x.fillStyle = "#121212"; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = "#e3120b"; x.fillRect(0, 0, 256, 34);
+  x.fillStyle = "#fff"; x.font = "600 120px Georgia, serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText("FB", 128, 138);
+  x.fillStyle = "#7fb6d1"; x.font = "600 34px Arial, sans-serif"; x.fillText("OGH", 128, 214);
+  return c.toDataURL("image/png");
+}
+
+async function setup() {
+  const st = await desktop.permissions.request(["full-access", "notifications", "menu-bar"]).catch((e) => { message(`<p>${esc(e.message)}</p>`); return null; });
+  if (!st) return;
+  if (st["full-access"] !== "granted") {
+    message(`<p>Ohne die Erlaubnis zum Ausführen von Programmen kann das Widget die Daten nicht abrufen: Es nutzt dafür <b>curl</b>, weil Seiten in Claude sonst keine fremden Adressen laden dürfen.</p><button id="perm">Berechtigungen verwalten</button>`);
+    $("perm").onclick = () => desktop.permissions.manage().catch(console.error);
+    return;
+  }
+  store.set("ogh-w-setup", true);
+  await refresh(true);
+}
+
+function windowOptions() {
+  return pinned
+    ? { frame: false, alwaysOnTop: true, dragHeight: 0, width: 380, height: 560, minWidth: 300, minHeight: 300 }
+    : { titleBarStyle: "hiddenInset", dragHeight: 36, width: 380, height: 560, minWidth: 300, minHeight: 300 };
+}
+
+$("fUnread").onclick = () => { onlyUnread = true; store.set("ogh-w-filter", true); render(); };
+$("fAll").onclick = () => { onlyUnread = false; store.set("ogh-w-filter", false); render(); };
+$("reload").onclick = () => refresh(true);
+$("allread").onclick = () => {
+  (data?.eintraege || []).forEach((e) => (read[e.id] = e.akt));
+  store.set("ogh-w-read", read); render(); updateIndicators();
+};
+$("pin").onclick = async () => {
+  if (!desktop?.window) return;
+  if (!pinned) {
+    const st = await desktop.permissions.request(["overlay"]).catch(() => ({}));
+    if (st.overlay !== "granted") { $("sub").textContent = "Anheften wurde nicht erlaubt."; return; }
+  }
+  pinned = !pinned; store.set("ogh-w-pinned", pinned);
+  document.body.classList.toggle("pinned", pinned);
+  desktop.window.setOptions(windowOptions()).catch((e) => { $("sub").textContent = "Anheften nicht möglich: " + e.message; });
+};
+
+render();
+
+desktop = await claude.use("desktop");
+if (!desktop?.fs) {
+  $("nav").hidden = true;
+  const state = await desktop?.install?.state().catch(() => "unavailable");
+  if (state === "available" || state === "installed") {
+    const open = state === "installed" && desktop.install.open;
+    message(`<p>Dieses Widget läuft als eigene Desktop-App mit Menüleisten- bzw. Tray-Symbol und Benachrichtigungen.</p><button class="primary" id="inst">${open ? "App öffnen" : "Als App installieren"}</button>`);
+    $("inst").onclick = () => desktop.install[open ? "open" : "request"]().catch(console.error);
+  } else {
+    message(`<p>Dieses Widget funktioniert nur als Desktop-App. Öffne diese Seite in der <b>Claude Desktop-App</b> und wähle im Menü der Seite „Als App installieren“.</p><p>Im Browser nutzt du stattdessen die <a href="https://christophmadlenermils-sudo.github.io/ogh-firmenbuch/">Web-App</a>.</p>`);
+  }
+  $("sub").textContent = "Desktop-Widget";
+} else {
+  platform = await desktop.os.platform().catch(() => "");
+  if (platform === "darwin") document.body.classList.add("mac");
+  if (pinned) document.body.classList.add("pinned");
+  desktop.app.dock.setIcon(appIcon()).catch(console.error);
+  desktop.window.setOptions(windowOptions()).catch(console.error);
+  const st = await desktop.permissions.state().catch(() => ({}));
+  if (st["full-access"] === "granted") {
+    refresh();
+  } else {
+    message(`<p>Einmalig einrichten: Das Widget braucht die Erlaubnis, die Daten abzurufen (über <b>curl</b>), ein Symbol in der Menüleiste bzw. im Tray anzuzeigen und dich bei Neuem zu benachrichtigen.</p><button class="primary" id="setup">Einrichten</button>`);
+    $("setup").onclick = setup;
+  }
+  setInterval(() => refresh(), 60 * 60 * 1000);
+}
+}
+</script>
+</body>
+</html>
